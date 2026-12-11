@@ -1,0 +1,14 @@
+{
+  "name": "Emprega Mamborê",
+  "short_name": "Emprega Mamborê",
+  "description": "Vagas de emprego e serviços de Mamborê/PR",
+  "lang": "pt-BR",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f6f8fc",
+  "theme_color": "#102c62",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
