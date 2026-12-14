@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Gerador de carrossel | Emprega Mamborê</title>
+<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 Inter,system-ui,sans-serif;color:#152942;background:#f6f8fc}
+header{background:#102c62;color:white;padding:22px 0}.wrap{width:min(1180px,calc(100% - 32px));margin:auto}
+h1{margin:0;font-size:24px;letter-spacing:-.5px}header p{margin:4px 0 0;color:#c9d8f3;font-size:14px}
+.panel{background:white;border:1px solid #e0e7f0;border-radius:16px;padding:18px 20px;margin:18px 0;display:flex;flex-wrap:wrap;gap:18px 28px;align-items:flex-end}
+.field label{display:block;font-size:12px;font-weight:700;color:#60728a;text-transform:uppercase;letter-spacing:.8px;margin-bottom:6px}
+select{border:1px solid #d6e0ed;border-radius:10px;padding:10px 12px;font:inherit;background:white}
+.checks{display:flex;gap:14px;flex-wrap:wrap}.checks label{display:flex;gap:6px;align-items:center;font-weight:600;text-transform:none;letter-spacing:0;color:#152942;font-size:14px}
+.btn{border:0;border-radius:10px;padding:11px 18px;font:inherit;font-weight:700;cursor:pointer}.primary{background:#1858c6;color:white}.green{background:#08783e;color:white}.ghost{background:#e9eef5;color:#152942}.btn:disabled{opacity:.5;cursor:default}
+#msg{font-weight:600;color:#60728a;margin:6px 0 0}#msg.err{color:#b4232c}
+.group{background:white;border:1px solid #e0e7f0;border-radius:16px;padding:18px 20px;margin:0 0 18px}.group h2{font-size:18px;margin:0 0 4px}.group .sub{color:#60728a;font-size:13px;margin:0 0 14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px}
+.slide{border:1px solid #e0e7f0;border-radius:12px;overflow:hidden;background:#f6f8fc}.slide img{display:block;width:100%;height:auto}.slide .bar{display:flex;justify-content:space-between;align-items:center;padding:6px 8px;font-size:12px;color:#60728a}.slide a{color:#1858c6;font-weight:700;text-decoration:none}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 0}
+textarea{width:100%;min-height:220px;border:1px solid #d6e0ed;border-radius:12px;padding:12px;font:14px/1.5 Inter,system-ui,sans-serif;margin-top:14px}
+.note{font-size:13px;color:#60728a}
+</style>
+</head>
+<body>
+<header><div class="wrap"><h1>Gerador de carrossel</h1><p>Monta as imagens do Instagram com os anúncios ativos da planilha. Página privada: abra pelo link da aba "Painel".</p></div></header>
+<main class="wrap">
+<div class="panel">
+  <div class="field"><label for="dias">Período</label><select id="dias"><option value="7">Últimos 7 dias</option><option value="14">Últimos 14 dias</option><option value="30">Últimos 30 dias</option><option value="0">Todos os ativos</option></select></div>
+  <div class="field"><label>Categorias</label><div class="checks">
+    <label><input type="checkbox" value="Vaga de Emprego" checked> Vagas</label>
+    <label><input type="checkbox" value="Procuro Emprego"> Procuro emprego</label>
+    <label><input type="checkbox" value="Serviço / Comércio"> Serviços</label></div></div>
+  <button class="btn primary" id="gerar" disabled>Gerar carrossel</button>
+  <div style="flex-basis:100%"><p id="msg" role="status">Carregando anúncios...</p></div>
+</div>
+<div id="out"></div>
+</main>
+<script>
+const API_URL='https://script.google.com/macros/s/AKfycbyw6lMPCsjXi77_ojx3DSCQqk9-6tV8pCydUd5-kXUeD6-w5qKUqFWQUViO_RO2p0SS/exec';
+const W=1080,H=1350,PER=18;
+const C={navy:'#102c62',navy2:'#234b87',blue:'#1858c6',light:'#8dbaff',bg:'#f6f8fc',text:'#152942',gray:'#60728a',line:'#e0e7f0',green:'#08783e',orange:'#c0610b'};
+const CAT={'Vaga de Emprego':{label:'Vaga de Emprego',fg:'#0b6b37',bg:'#e3f6eb'},'Procuro Emprego':{label:'Procuro Emprego',fg:'#1858c6',bg:'#edf3ff'},'Serviço / Comércio':{label:'Serviço / Comércio',fg:'#a4520a',bg:'#fff0e0'}};
+const LEGACY={'Emprego':'Vaga de Emprego','Serviço':'Serviço / Comércio'};
+const $=id=>document.getElementById(id);
+let data=null,logos=[];
+const key=new URLSearchParams(location.search).get('k')||'';
+const sid=id=>String(id||'').replace(/-/g,'').slice(0,8).toLowerCase();
+const F=(w,s)=>`${w} ${s}px Inter, system-ui, sans-serif`;
+
+function msg(t,err){$('msg').textContent=t;$('msg').className=err?'err':''}
+function fmt(d){return d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})}
+function loadImg(src){return new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src})}
+
+// ---------- desenho ----------
+function rr(x,c,y,w,h,r){x.beginPath();x.moveTo(c+r,y);x.arcTo(c+w,y,c+w,y+h,r);x.arcTo(c+w,y+h,c,y+h,r);x.arcTo(c,y+h,c,y,r);x.arcTo(c,y,c+w,y,r);x.closePath()}
+function wrap(x,text,maxW,maxLines){
+  const out=[];const paras=String(text||'').replace(/\r/g,'').split('\n').map(s=>s.trim()).filter(Boolean);
+  for(const p of paras){let line='';for(const word of p.split(/\s+/)){const t=line?line+' '+word:word;if(x.measureText(t).width>maxW&&line){out.push(line);line=word}else line=t}if(line)out.push(line)}
+  if(out.length>maxLines){const cut=out.slice(0,maxLines);let last=cut[maxLines-1];while(last&&x.measureText(last+'…').width>maxW)last=last.replace(/\s*\S+$/,'');cut[maxLines-1]=last+'…';return cut}
+  return out}
+function brand(x,cx,cy,s,dark){
+  rr(x,cx,cy,s,s,s*.3);x.fillStyle=C.blue;x.fill();
+  x.strokeStyle='white';x.lineWidth=Math.max(3,s*.09);x.lineCap='round';x.beginPath();
+  x.moveTo(cx+s*.3,cy+s*.7);x.lineTo(cx+s*.7,cy+s*.3);x.moveTo(cx+s*.42,cy+s*.3);x.lineTo(cx+s*.7,cy+s*.3);x.lineTo(cx+s*.7,cy+s*.58);x.stroke();
+  x.fillStyle=dark?'white':C.text;x.font=F(800,s*.5);x.textBaseline='middle';x.fillText('Emprega Mamborê',cx+s*1.25,cy+s*.5);x.textBaseline='alphabetic'}
+// Caixas brancas com logos, centralizadas numa faixa.
+function logoRow(x,list,y,boxH,maxW,label,dark){
+  if(!list.length){x.font=F(700,30);x.fillStyle=dark?'#c9d8f3':C.gray;x.textAlign='center';x.fillText('@empregamambore',W/2,y+boxH/2+10);x.textAlign='left';return}
+  const gap=18,boxW=Math.min(230,(maxW-gap*(list.length-1))/list.length);
+  x.font=F(700,22);const lw=label?x.measureText(label).width+24:0;
+  const total=lw+list.length*boxW+gap*(list.length-1);let cx=(W-total)/2;
+  if(label){x.fillStyle=dark?'#c9d8f3':C.gray;x.fillText(label,cx,y+boxH/2+8);cx+=lw}
+  for(const l of list){rr(x,cx,y,boxW,boxH,18);x.fillStyle='white';x.fill();if(!dark){x.strokeStyle=C.line;x.lineWidth=2;x.stroke()}
+    const pad=14,iw=boxW-pad*2,ih=boxH-pad*2,k=Math.min(iw/l.img.width,ih/l.img.height);
+    x.drawImage(l.img,cx+pad+(iw-l.img.width*k)/2,y+pad+(ih-l.img.height*k)/2,l.img.width*k,l.img.height*k);cx+=boxW+gap}}
+function canvas(){const c=document.createElement('canvas');c.width=W;c.height=H;return c}
+
+function cover(info){
+  const c=canvas(),x=c.getContext('2d');
+  x.fillStyle=C.navy;x.fillRect(0,0,W,H);
+  x.fillStyle=C.navy2;x.beginPath();x.arc(W+60,560,430,0,7);x.fill();
+  x.strokeStyle='#5279b1';x.setLineDash([8,14]);x.lineWidth=3;x.beginPath();x.arc(W+60,560,340,0,7);x.stroke();x.setLineDash([]);
+  brand(x,80,90,84,true);
+  x.font=F(800,26);x.fillStyle='#65e5a0';x.beginPath();x.arc(92,318,8,0,7);x.fill();
+  x.fillStyle='white';x.fillText(('Mamborê e região · '+info.range).toUpperCase(),112,327);
+  x.font=F(800,132);x.fillStyle='white';x.fillText(info.title1,74,500);x.fillStyle=C.light;x.fillText(info.title2,74,640);
+  x.font=F(800,40);const pill=info.count;const pw=x.measureText(pill).width+64;rr(x,80,700,pw,84,42);x.fillStyle='white';x.fill();x.fillStyle=C.navy;x.fillText(pill,112,756);
+  x.font=F(600,34);x.fillStyle='#d6e3fb';x.fillText('Grátis e comunitário · empregamambore.com.br',80,870);
+  x.font=F(800,36);x.fillStyle='white';x.fillText('Arraste para o lado  →',80,960);
+  x.fillStyle='#ffffff14';x.fillRect(0,1080,W,270);
+  logoRow(x,info.logos.slice(0,4),1150,130,W-160,info.logos.length?'Apoio':'',true);
+  return c}
+
+function adSlide(a,n,total,logo){
+  const c=canvas(),x=c.getContext('2d');
+  x.fillStyle=C.bg;x.fillRect(0,0,W,H);
+  brand(x,70,52,58,false);
+  x.font=F(700,28);x.fillStyle=C.gray;x.textAlign='right';x.fillText(n+' / '+total,W-70,92);x.textAlign='left';
+  const cx=56,cy=150,cw=W-112,ch=990;rr(x,cx,cy,cw,ch,40);x.fillStyle='white';x.fill();x.strokeStyle=C.line;x.lineWidth=2;x.stroke();
+  const k=CAT[a.category]||CAT['Vaga de Emprego'];const L=cx+64,maxW=cw-128;let y=cy+70;
+  x.font=F(800,28);const tw=x.measureText(k.label).width+44;rr(x,L,y,tw,56,28);x.fillStyle=k.bg;x.fill();x.fillStyle=k.fg;x.fillText(k.label,L+22,y+38);y+=120;
+  x.font=F(800,62);x.fillStyle=C.text;for(const l of wrap(x,a.title,maxW,3)){x.fillText(l,L,y);y+=74}
+  x.font=F(600,34);x.fillStyle=C.gray;y+=4;for(const l of wrap(x,a.name,maxW,2)){x.fillText(l,L,y);y+=46}
+  y+=14;x.fillStyle=C.line;x.fillRect(L,y,maxW,3);y+=62;
+  const boxTop=cy+ch-64-170;const lines=Math.max(2,Math.floor((boxTop-30-y)/48)+1);
+  x.font=F(500,33);x.fillStyle='#33475f';for(const l of wrap(x,a.description,maxW,lines)){x.fillText(l,L,y);y+=48}
+  rr(x,L,boxTop,maxW,170,26);x.fillStyle='#edf3ff';x.fill();
+  x.font=F(700,26);x.fillStyle=C.blue;x.fillText(a.category==='Serviço / Comércio'?'CONTATO E MAIS INFORMAÇÕES':a.category==='Procuro Emprego'?'CONTATO DESTA PESSOA':'COMO SE CANDIDATAR',L+36,boxTop+56);
+  x.font=F(800,36);x.fillStyle=C.navy;x.fillText('empregamambore.com.br/?a='+sid(a.id),L+36,boxTop+108);
+  x.font=F(600,24);x.fillStyle=C.gray;x.fillText('Link na bio · procure pelo título no site',L+36,boxTop+146);
+  if(logo){logoRow(x,[logo],1172,120,W-160,'Apoio',false)}else{x.font=F(800,32);x.fillStyle=C.navy;x.textAlign='center';x.fillText('@empregamambore',W/2,1248);x.textAlign='left'}
+  return c}
+
+function endSlide(info){
+  const c=canvas(),x=c.getContext('2d');
+  x.fillStyle=C.navy;x.fillRect(0,0,W,H);
+  brand(x,80,90,84,true);
+  x.font=F(800,84);x.fillStyle='white';let y=380;for(const l of ['Quer divulgar','sua vaga ou serviço?']){x.fillText(l,80,y);y+=100}
+  x.font=F(600,38);x.fillStyle='#d6e3fb';x.fillText('É grátis. Anuncie em empregamambore.com.br',80,y+30);
+  rr(x,80,y+100,W-160,190,30);x.fillStyle='#ffffff14';x.fill();
+  x.font=F(800,40);x.fillStyle='white';x.fillText('Procurando emprego?',124,y+180);
+  x.font=F(600,32);x.fillStyle=C.light;x.fillText('Gere seu currículo grátis: empregamambore.com.br/curriculo',124,y+236);
+  x.font=F(800,34);x.fillStyle='white';x.fillText('Siga @empregamambore e compartilhe!',80,y+390);
+  x.fillStyle='#ffffff14';x.fillRect(0,1080,W,270);
+  logoRow(x,info.logos.slice(0,4),1150,130,W-160,info.logos.length?'Apoio':'',true);
+  return c}
+
+// ---------- legenda ----------
+function caption(ads,info){
+  const by=k=>ads.filter(a=>a.category===k);
+  const parts=[`💼 ${info.title1} ${info.title2.toLowerCase()} em Mamborê e região (${info.range})`];
+  const sec=[['Vaga de Emprego','✅ VAGAS'],['Procuro Emprego','🙋 PROCURANDO EMPREGO'],['Serviço / Comércio','🏪 SERVIÇOS E COMÉRCIOS']];
+  for(const [k,h] of sec){const l=by(k);if(!l.length)continue;parts.push(h+'\n'+l.map(a=>'• '+a.title+(a.category==='Procuro Emprego'?'':' — '+a.name)).join('\n'))}
+  parts.push('👉 Para ver os detalhes e entrar em contato, acesse empregamambore.com.br (link na bio), procure o anúncio e toque no botão de contato.');
+  parts.push('📄 Precisa de currículo? Gere o seu grátis em empregamambore.com.br/curriculo');
+  if(info.logos.length)parts.push('🤝 Apoio: '+info.logos.map(l=>l.instagram||l.nome).join(', '));
+  parts.push('📲 Compartilhe com quem está procurando emprego!');
+  parts.push('#EmpregaMamborê #Mamborê #VagasDeEmprego #Emprego #CampoMourão #Paraná');
+  return parts.join('\n\n')}
+
+// ---------- zip (sem compressão) ----------
+const CRC=(()=>{const t=new Uint32Array(256);for(let n=0;n<256;n++){let c=n;for(let k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0}return t})();
+function crc32(b){let c=0xFFFFFFFF;for(let i=0;i<b.length;i++)c=CRC[(c^b[i])&255]^(c>>>8);return(c^0xFFFFFFFF)>>>0}
+function zip(files){
+  const enc=new TextEncoder(),chunks=[],central=[];let off=0;
+  for(const f of files){const name=enc.encode(f.name),d=f.data,crc=crc32(d);
+    const h=new DataView(new ArrayBuffer(30));h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(8,0,true);h.setUint32(14,crc,true);h.setUint32(18,d.length,true);h.setUint32(22,d.length,true);h.setUint16(26,name.length,true);
+    chunks.push(new Uint8Array(h.buffer),name,d);
+    const cd=new DataView(new ArrayBuffer(46));cd.setUint32(0,0x02014b50,true);cd.setUint16(4,20,true);cd.setUint16(6,20,true);cd.setUint32(16,crc,true);cd.setUint32(20,d.length,true);cd.setUint32(24,d.length,true);cd.setUint16(28,name.length,true);cd.setUint32(42,off,true);
+    central.push(new Uint8Array(cd.buffer),name);off+=30+name.length+d.length}
+  const size=central.reduce((s,c)=>s+c.length,0);const e=new DataView(new ArrayBuffer(22));e.setUint32(0,0x06054b50,true);e.setUint16(8,files.length,true);e.setUint16(10,files.length,true);e.setUint32(12,size,true);e.setUint32(16,off,true);
+  return new Blob([...chunks,...central,new Uint8Array(e.buffer)],{type:'application/zip'})}
+const toBytes=c=>new Promise(r=>c.toBlob(b=>b.arrayBuffer().then(a=>r(new Uint8Array(a))),'image/png'));
+function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
+
+// ---------- montagem ----------
+async function generate(){
+  const days=Number($('dias').value);const cats=[...document.querySelectorAll('.checks input:checked')].map(i=>i.value);
+  if(!cats.length)return msg('Escolha pelo menos uma categoria.',true);
+  const now=Date.now(),since=days?now-days*86400000:0;
+  const ads=data.ads.map(a=>({...a,category:LEGACY[a.category]||a.category})).filter(a=>cats.includes(a.category)&&(!days||new Date(a.date).getTime()>=since));
+  if(!ads.length){$('out').replaceChildren();return msg('Nenhum anúncio ativo nesse período e categoria.',true)}
+  $('gerar').disabled=true;msg('Gerando imagens...');
+  await document.fonts.load(F(800,60));await document.fonts.load(F(500,30));
+  const onlyJobs=cats.length===1&&cats[0]==='Vaga de Emprego';
+  const first=days?new Date(since):new Date(Math.min(...ads.map(a=>new Date(a.date).getTime())));
+  const groups=[];for(let i=0;i<ads.length;i+=PER)groups.push(ads.slice(i,i+PER));
+  const out=$('out');out.replaceChildren();const all=[];
+  for(let g=0;g<groups.length;g++){
+    const list=groups[g];
+    const n=list.length,word=onlyJobs?(n===1?'vaga aberta':'vagas abertas'):(n===1?'oportunidade':'oportunidades');
+    const info={range:fmt(first)+' a '+fmt(new Date()),title1:onlyJobs?'Vagas':'Oportunidades',title2:'da semana',count:n+' '+word,logos};
+    if(days&&days!==7)info.title2=days===14?'da quinzena':'do mês';if(!days)info.title2='em aberto';
+    const slides=[{name:'01-capa.png',c:cover(info)}];
+    list.forEach((a,i)=>slides.push({name:String(i+2).padStart(2,'0')+'-'+a.title.normalize('NFD').replace(/[^\w]+/g,'-').replace(/^-|-$/g,'').toLowerCase().slice(0,40)+'.png',c:adSlide(a,i+1,n,logos.length?logos[(i+g*PER)%logos.length]:null)}));
+    slides.push({name:String(n+2).padStart(2,'0')+'-final.png',c:endSlide(info)});
+    const text=caption(list,info);
+    const box=document.createElement('section');box.className='group';
+    const h=document.createElement('h2');h.textContent=groups.length>1?`Carrossel ${g+1} de ${groups.length}`:'Carrossel pronto';
+    const sub=document.createElement('p');sub.className='sub';sub.textContent=`${slides.length} imagens (1080×1350) · ${n} anúncio(s)`+(logos.length?` · ${logos.length} apoiador(es) revezando no rodapé`:' · sem apoiadores ativos: rodapé com @empregamambore');
+    const grid=document.createElement('div');grid.className='grid';
+    for(const s of slides){const d=document.createElement('div');d.className='slide';const img=new Image();img.src=s.c.toDataURL('image/png');img.alt=s.name;
+      const bar=document.createElement('div');bar.className='bar';const sp=document.createElement('span');sp.textContent=s.name.slice(0,2);const a=document.createElement('a');a.href='#';a.textContent='Baixar';a.onclick=e=>{e.preventDefault();s.c.toBlob(b=>download(b,s.name))};bar.append(sp,a);d.append(img,bar);grid.append(d)}
+    const ta=document.createElement('textarea');ta.value=text;ta.setAttribute('aria-label','Legenda');
+    const acts=document.createElement('div');acts.className='actions';
+    const bz=document.createElement('button');bz.className='btn green';bz.textContent='Baixar tudo (.zip)';
+    bz.onclick=async()=>{bz.disabled=true;bz.textContent='Preparando...';const files=[];for(const s of slides)files.push({name:s.name,data:await toBytes(s.c)});files.push({name:'legenda.txt',data:new TextEncoder().encode(text)});download(zip(files),`carrossel-emprega-mambore${groups.length>1?'-'+(g+1):''}.zip`);bz.disabled=false;bz.textContent='Baixar tudo (.zip)'};
+    const bc=document.createElement('button');bc.className='btn ghost';bc.textContent='Copiar legenda';
+    bc.onclick=async()=>{try{await navigator.clipboard.writeText(ta.value)}catch(e){ta.select();document.execCommand('copy')}bc.textContent='Legenda copiada!';setTimeout(()=>bc.textContent='Copiar legenda',2000)};
+    acts.append(bz,bc);box.append(h,sub,grid,acts,ta);out.append(box);all.push(slides)}
+  msg(ads.length>PER?`Pronto! São ${ads.length} anúncios, então dividi em ${groups.length} carrosséis (o Instagram aceita até 20 imagens).`:'Pronto! Confira as imagens, baixe e copie a legenda.');
+  $('gerar').disabled=false}
+
+async function start(){
+  if(!key)return msg('Abra esta página pelo link da aba "Painel" da planilha (ele tem a chave de acesso).',true);
+  try{
+    const r=await fetch(API_URL+'?api=carrossel&k='+encodeURIComponent(key));const j=await r.json();
+    if(!j.ok)throw new Error(j.erro||'Não foi possível carregar.');
+    data=j;logos=(await Promise.all((j.apoiadores||[]).map(async s=>({...s,img:await loadImg(s.imagem)})))).filter(s=>s.img);
+    msg(`${j.ads.length} anúncios ativos carregados`+(logos.length?` e ${logos.length} apoiador(es).`:'. Nenhum apoiador ativo.'));
+    $('gerar').disabled=false;$('gerar').onclick=generate}
+  catch(e){msg(e.message&&e.message!=='Failed to fetch'?e.message:'Sem conexão com a planilha. Tente de novo.',true)}}
+start();
+</script>
+</body>
+</html>
