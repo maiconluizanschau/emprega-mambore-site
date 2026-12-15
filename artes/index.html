@@ -8,7 +8,7 @@
 <link rel="icon" href="/favicon.ico" sizes="any">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Montserrat:wght@500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
 *{box-sizing:border-box}body{margin:0;font:15px/1.5 Inter,system-ui,sans-serif;color:#152942;background:#f6f8fc}
 header{background:#102c62;color:white;padding:22px 0}.wrap{width:min(1180px,calc(100% - 32px));margin:auto}
@@ -58,77 +58,133 @@ function fmt(d){return d.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digi
 function loadImg(src){return new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src=src})}
 
 // ---------- desenho ----------
+const Y='#ffc928',GREEN='#0c8a43',BLUE_TXT='#1450b8',INK='#1b2a44';
+const FT=(w,s)=>`${w} ${s}px Montserrat, Inter, system-ui, sans-serif`;
 function rr(x,c,y,w,h,r){x.beginPath();x.moveTo(c+r,y);x.arcTo(c+w,y,c+w,y+h,r);x.arcTo(c+w,y+h,c,y+h,r);x.arcTo(c,y+h,c,y,r);x.arcTo(c,y,c+w,y,r);x.closePath()}
 function wrap(x,text,maxW,maxLines){
   const out=[];const paras=String(text||'').replace(/\r/g,'').split('\n').map(s=>s.trim()).filter(Boolean);
   for(const p of paras){let line='';for(const word of p.split(/\s+/)){const t=line?line+' '+word:word;if(x.measureText(t).width>maxW&&line){out.push(line);line=word}else line=t}if(line)out.push(line)}
   if(out.length>maxLines){const cut=out.slice(0,maxLines);let last=cut[maxLines-1];while(last&&x.measureText(last+'…').width>maxW)last=last.replace(/\s*\S+$/,'');cut[maxLines-1]=last+'…';return cut}
   return out}
-function brand(x,cx,cy,s,dark){
-  rr(x,cx,cy,s,s,s*.3);x.fillStyle=C.blue;x.fill();
-  x.strokeStyle='white';x.lineWidth=Math.max(3,s*.09);x.lineCap='round';x.beginPath();
-  x.moveTo(cx+s*.3,cy+s*.7);x.lineTo(cx+s*.7,cy+s*.3);x.moveTo(cx+s*.42,cy+s*.3);x.lineTo(cx+s*.7,cy+s*.3);x.lineTo(cx+s*.7,cy+s*.58);x.stroke();
-  x.fillStyle=dark?'white':C.text;x.font=F(800,s*.5);x.textBaseline='middle';x.fillText('Emprega Mamborê',cx+s*1.25,cy+s*.5);x.textBaseline='alphabetic'}
-// Caixas brancas com logos, centralizadas numa faixa.
-function logoRow(x,list,y,boxH,maxW,label,dark){
-  if(!list.length){x.font=F(700,30);x.fillStyle=dark?'#c9d8f3':C.gray;x.textAlign='center';x.fillText('@empregamambore',W/2,y+boxH/2+10);x.textAlign='left';return}
-  const gap=18,boxW=Math.min(230,(maxW-gap*(list.length-1))/list.length);
-  x.font=F(700,22);const lw=label?x.measureText(label).width+24:0;
-  const total=lw+list.length*boxW+gap*(list.length-1);let cx=(W-total)/2;
-  if(label){x.fillStyle=dark?'#c9d8f3':C.gray;x.fillText(label,cx,y+boxH/2+8);cx+=lw}
-  for(const l of list){rr(x,cx,y,boxW,boxH,18);x.fillStyle='white';x.fill();if(!dark){x.strokeStyle=C.line;x.lineWidth=2;x.stroke()}
-    const pad=14,iw=boxW-pad*2,ih=boxH-pad*2,k=Math.min(iw/l.img.width,ih/l.img.height);
-    x.drawImage(l.img,cx+pad+(iw-l.img.width*k)/2,y+pad+(ih-l.img.height*k)/2,l.img.width*k,l.img.height*k);cx+=boxW+gap}}
+// Diminui a fonte até o texto caber na largura.
+function fit(x,text,weight,size,maxW,min){let s=size;x.font=FT(weight,s);while(x.measureText(text).width>maxW&&s>min){s-=2;x.font=FT(weight,s)}return s}
 function canvas(){const c=document.createElement('canvas');c.width=W;c.height=H;return c}
+function background(x){
+  const g=x.createLinearGradient(0,0,W*.35,H);g.addColorStop(0,'#2a6ee8');g.addColorStop(1,'#0d3591');x.fillStyle=g;x.fillRect(0,0,W,H);
+  x.save();x.globalAlpha=.07;x.fillStyle='white';
+  for(const [a,b,w] of [[520,0,170],[820,0,90],[-200,780,140]]){x.beginPath();x.moveTo(a,b);x.lineTo(a+w,b);x.lineTo(a+w-700,b+1100);x.lineTo(a-700,b+1100);x.closePath();x.fill()}
+  x.restore()}
+function logo(x,cx,cy,s,center){
+  // ícone
+  const ix=center?cx-s*1.85:cx;
+  rr(x,ix,cy,s,s,s*.24);const g=x.createLinearGradient(ix,cy,ix+s,cy+s);g.addColorStop(0,'#3f86ff');g.addColorStop(1,'#1546b8');x.fillStyle=g;x.fill();
+  x.strokeStyle='white';x.lineWidth=s*.1;x.lineCap='round';x.lineJoin='round';x.beginPath();
+  x.moveTo(ix+s*.28,cy+s*.72);x.lineTo(ix+s*.7,cy+s*.3);x.moveTo(ix+s*.42,cy+s*.3);x.lineTo(ix+s*.7,cy+s*.3);x.lineTo(ix+s*.7,cy+s*.58);x.stroke();
+  const tx=ix+s*1.18;x.fillStyle='white';x.font=FT(900,s*.4);x.textBaseline='alphabetic';
+  x.fillText('EMPREGA',tx,cy+s*.42);x.fillText('MAMBORÊ',tx,cy+s*.82);
+  x.font=FT(700,s*.15);x.fillStyle='#9cc2ff';x.fillText('O P O R T U N I D A D E S   L O C A I S',tx,cy+s*1.04)}
+function pill(x,text,cx,y,h,align){
+  x.font=FT(800,h*.42);const w=x.measureText(text).width+h*.9;const left=align==='right'?cx-w:align==='center'?cx-w/2:cx;
+  rr(x,left,y,w,h,h/2);x.fillStyle=Y;x.fill();x.fillStyle='#132a5c';x.textBaseline='middle';x.fillText(text,left+h*.45,y+h/2+2);x.textBaseline='alphabetic'}
+function greenButton(x,text,y){
+  rr(x,80,y,W-160,92,18);x.fillStyle=GREEN;x.fill();
+  const s=fit(x,text+'  →',800,36,W-240,24);x.fillStyle='white';x.textAlign='center';x.textBaseline='middle';x.fillText(text+'  →',W/2,y+48);x.textAlign='left';x.textBaseline='alphabetic'}
+// Rodapé: @empregamambore à esquerda; apoiadores à direita (logo numa caixinha branca).
+function footer(x,list){
+  const y=1268;x.font=FT(800,30);x.fillStyle='white';x.textBaseline='middle';x.fillText('@empregamambore',80,y+30);
+  if(list.length){const boxH=60,gap=12;let right=W-80;
+    const sizes=list.map(l=>Math.min(170,Math.max(70,l.img.width/l.img.height*(boxH-14)+24)));
+    const total=sizes.reduce((a,b)=>a+b,0)+gap*(list.length-1);let cx=right-total;
+    x.font=FT(600,24);x.fillStyle='#c8dbff';x.textAlign='right';x.fillText('Apoio',cx-16,y+30);x.textAlign='left';
+    list.forEach((l,i)=>{const bw=sizes[i];rr(x,cx,y,bw,boxH,12);x.fillStyle='white';x.fill();
+      const k=Math.min((bw-20)/l.img.width,(boxH-14)/l.img.height);x.drawImage(l.img,cx+(bw-l.img.width*k)/2,y+(boxH-l.img.height*k)/2,l.img.width*k,l.img.height*k);cx+=bw+gap})}
+  x.textBaseline='alphabetic'}
+function shortName(name){return String(name||'').split(/\s+[—–-]\s+|\s+\(|\s+\/\s+/)[0].trim()}
+function cleanTitle(t){return String(t||'').replace(/^vaga de emprego\s*[-–—:]\s*/i,'').trim()}
 
-function cover(info){
-  const c=canvas(),x=c.getContext('2d');
-  x.fillStyle=C.navy;x.fillRect(0,0,W,H);
-  x.fillStyle=C.navy2;x.beginPath();x.arc(W+60,560,430,0,7);x.fill();
-  x.strokeStyle='#5279b1';x.setLineDash([8,14]);x.lineWidth=3;x.beginPath();x.arc(W+60,560,340,0,7);x.stroke();x.setLineDash([]);
-  brand(x,80,90,84,true);
-  x.font=F(800,26);x.fillStyle='#65e5a0';x.beginPath();x.arc(92,318,8,0,7);x.fill();
-  x.fillStyle='white';x.fillText(('Mamborê e região · '+info.range).toUpperCase(),112,327);
-  x.font=F(800,132);x.fillStyle='white';x.fillText(info.title1,74,500);x.fillStyle=C.light;x.fillText(info.title2,74,640);
-  x.font=F(800,40);const pill=info.count;const pw=x.measureText(pill).width+64;rr(x,80,700,pw,84,42);x.fillStyle='white';x.fill();x.fillStyle=C.navy;x.fillText(pill,112,756);
-  x.font=F(600,34);x.fillStyle='#d6e3fb';x.fillText('Grátis e comunitário · empregamambore.com.br',80,870);
-  x.font=F(800,36);x.fillStyle='white';x.fillText('Arraste para o lado  →',80,960);
-  x.fillStyle='#ffffff14';x.fillRect(0,1080,W,270);
-  logoRow(x,info.logos.slice(0,4),1150,130,W-160,info.logos.length?'Apoio':'',true);
+// Separa a descrição em blocos (Requisitos, Salário, Atividades...) pelos rótulos que os anúncios já usam.
+const LABELS=[['REQUISITOS',/requisitos?/i],['SALÁRIO',/sal[aá]rio|remunera[cç][aã]o[^:]{0,25}/i],['ATIVIDADES',/atividades|fun[cç][oõ]es|responsabilidades/i],['BENEFÍCIOS',/benef[ií]cios/i],['DIFERENCIAIS',/diferenciais?/i],['INSCRIÇÕES',/inscri[cç][oõ]es[^:\n]{0,40}|como se candidatar/i],['HORÁRIO',/hor[aá]rio/i]];
+function sections(desc){
+  const text=String(desc||'').replace(/\r/g,'');
+  const marks=[];
+  for(const [label,re] of LABELS){const g=new RegExp('(^|[\\n.;]\\s*)[^\\w\\n]{0,3}\\s*('+re.source+')\\s*:','gi');let m;while((m=g.exec(text))){marks.push({label,start:m.index+m[1].length,end:m.index+m[0].length})}}
+  marks.sort((a,b)=>a.start-b.start);
+  const found={};marks.forEach((m,i)=>{const body=text.slice(m.end,i+1<marks.length?marks[i+1].start:text.length).replace(/\s+/g,' ').replace(/^[\s.;]+|[\s;]+$/g,'').trim();if(body&&!found[m.label])found[m.label]=body});
+  const intro=text.slice(0,marks.length?marks[0].start:text.length).replace(/[^\S\n]+/g,' ').replace(/\n+/g,' ').trim();
+  return {found,intro}}
+function boxesFor(a){
+  if(a.category!=='Vaga de Emprego')return[{label:a.category==='Procuro Emprego'?'SOBRE MIM':'SOBRE',icon:'info',text:a.description}];
+  const {found,intro}=sections(a.description);const out=[];
+  for(const [label,icon] of [['REQUISITOS','check'],['SALÁRIO','money'],['ATIVIDADES','case']])if(found[label])out.push({label,icon,text:found[label]});
+  if(out.length<3&&found['BENEFÍCIOS'])out.push({label:'BENEFÍCIOS',icon:'star',text:found['BENEFÍCIOS']});
+  if(out.length<3&&intro)out.unshift({label:'SOBRE A VAGA',icon:'info',text:intro});
+  if(!out.length)out.push({label:'SOBRE A VAGA',icon:'info',text:a.description});
+  return out.slice(0,3).map(b=>({...b,text:String(b.text||'').replace(/^\s*./,m=>m.toUpperCase())}))}
+function icon(x,kind,cx,cy,s){
+  rr(x,cx,cy,s,s,12);x.fillStyle=kind==='money'?'#e3f6eb':'#e8f0ff';x.fill();
+  const c=kind==='money'?'#0c8a43':BLUE_TXT;x.strokeStyle=c;x.fillStyle=c;x.lineWidth=3.2;x.lineCap='round';x.lineJoin='round';
+  const m=s/2,l=cx+s*.27,t=cy+s*.27,w=s*.46;
+  x.beginPath();
+  if(kind==='check'){rr(x,l,t,w,w,5);x.stroke();x.beginPath();x.moveTo(l+w*.22,t+w*.52);x.lineTo(l+w*.43,t+w*.72);x.lineTo(l+w*.8,t+w*.3);x.stroke()}
+  else if(kind==='money'){rr(x,cx+s*.2,cy+s*.32,s*.6,s*.36,5);x.stroke();x.beginPath();x.arc(cx+m,cy+m,s*.08,0,7);x.stroke()}
+  else if(kind==='case'){rr(x,cx+s*.22,cy+s*.36,s*.56,s*.38,5);x.stroke();x.beginPath();x.moveTo(cx+s*.4,cy+s*.36);x.lineTo(cx+s*.4,cy+s*.28);x.lineTo(cx+s*.6,cy+s*.28);x.lineTo(cx+s*.6,cy+s*.36);x.moveTo(cx+s*.22,cy+s*.52);x.lineTo(cx+s*.78,cy+s*.52);x.stroke()}
+  else if(kind==='star'){for(let i=0;i<5;i++){const a=-Math.PI/2+i*2*Math.PI/5,b=a+Math.PI/5;x.lineTo(cx+m+Math.cos(a)*s*.25,cy+m+Math.sin(a)*s*.25);x.lineTo(cx+m+Math.cos(b)*s*.11,cy+m+Math.sin(b)*s*.11)}x.closePath();x.stroke()}
+  else{x.arc(cx+m,cy+m,s*.24,0,7);x.stroke();x.beginPath();x.moveTo(cx+m,cy+m-2);x.lineTo(cx+m,cy+m+s*.11);x.stroke();x.beginPath();x.arc(cx+m,cy+m-s*.11,1.8,0,7);x.fill()}}
+
+function cover(info,list){
+  const c=canvas(),x=c.getContext('2d');background(x);
+  logo(x,W/2,64,112,true);
+  pill(x,info.pill,W/2,232,58,'center');
+  const t1=info.title1.toUpperCase(),t2=info.title2.toUpperCase();
+  x.textAlign='center';let s=fit(x,t1,900,124,W-140,70);x.fillStyle='white';x.fillText(t1,W/2,418);
+  s=fit(x,t2,900,124,W-140,70);x.fillStyle=Y;x.fillText(t2,W/2,536);x.textAlign='left';
+  const top=592,bottom=1150,maxRows=Math.min(list.length,8),pitch=Math.min(84,(bottom-top)/(maxRows+(list.length>maxRows?1:0)));const rowH=pitch-14;
+  list.slice(0,maxRows).forEach((a,i)=>{const y=top+i*pitch;rr(x,80,y,W-160,rowH,14);x.fillStyle='white';x.fill();
+    const r=rowH*.32;x.beginPath();x.arc(80+rowH/2+4,y+rowH/2,r,0,7);x.fillStyle='#1546b8';x.fill();
+    x.fillStyle='white';x.font=FT(800,r*1.1);x.textAlign='center';x.textBaseline='middle';x.fillText(String(i+1),80+rowH/2+4,y+rowH/2+1);x.textAlign='left';
+    const comp=a.category==='Vaga de Emprego'?shortName(a.name):a.category==='Procuro Emprego'?'Procuro emprego':'Serviço';
+    x.font=FT(600,Math.min(24,rowH*.4));const cw=Math.min(x.measureText(comp).width,260);x.fillStyle=BLUE_TXT;x.textAlign='right';
+    let cs=comp;while(x.measureText(cs).width>260)cs=cs.slice(0,-2);if(cs!==comp)cs=cs.trim()+'…';x.fillText(cs,W-104,y+rowH/2+1);x.textAlign='left';
+    const tw=W-160-rowH-40-cw-30;x.font=FT(800,Math.min(30,rowH*.48));x.fillStyle=INK;let tt=cleanTitle(a.title);while(x.measureText(tt).width>tw&&tt.length>4)tt=tt.slice(0,-2);if(tt!==cleanTitle(a.title))tt=tt.trim()+'…';x.fillText(tt,80+rowH+18,y+rowH/2+2);x.textBaseline='alphabetic'});
+  if(list.length>maxRows){x.font=FT(700,28);x.fillStyle='white';x.textAlign='center';x.fillText('+ '+(list.length-maxRows)+' oportunidade(s) nos próximos cards',W/2,top+maxRows*pitch+30);x.textAlign='left'}
+  greenButton(x,'Arraste para ver cada '+(info.onlyJobs?'vaga':'anúncio'),1160);
+  footer(x,info.logos.slice(0,3));
   return c}
 
-function adSlide(a,n,total,logo){
-  const c=canvas(),x=c.getContext('2d');
-  x.fillStyle=C.bg;x.fillRect(0,0,W,H);
-  brand(x,70,52,58,false);
-  x.font=F(700,28);x.fillStyle=C.gray;x.textAlign='right';x.fillText(n+' / '+total,W-70,92);x.textAlign='left';
-  const cx=56,cy=150,cw=W-112,ch=990;rr(x,cx,cy,cw,ch,40);x.fillStyle='white';x.fill();x.strokeStyle=C.line;x.lineWidth=2;x.stroke();
-  const k=CAT[a.category]||CAT['Vaga de Emprego'];const L=cx+64,maxW=cw-128;let y=cy+70;
-  x.font=F(800,28);const tw=x.measureText(k.label).width+44;rr(x,L,y,tw,56,28);x.fillStyle=k.bg;x.fill();x.fillStyle=k.fg;x.fillText(k.label,L+22,y+38);y+=120;
-  x.font=F(800,62);x.fillStyle=C.text;for(const l of wrap(x,a.title,maxW,3)){x.fillText(l,L,y);y+=74}
-  x.font=F(600,34);x.fillStyle=C.gray;y+=4;for(const l of wrap(x,a.name,maxW,2)){x.fillText(l,L,y);y+=46}
-  y+=14;x.fillStyle=C.line;x.fillRect(L,y,maxW,3);y+=62;
-  const boxTop=cy+ch-64-170;const lines=Math.max(2,Math.floor((boxTop-30-y)/48)+1);
-  x.font=F(500,33);x.fillStyle='#33475f';for(const l of wrap(x,a.description,maxW,lines)){x.fillText(l,L,y);y+=48}
-  rr(x,L,boxTop,maxW,170,26);x.fillStyle='#edf3ff';x.fill();
-  x.font=F(700,26);x.fillStyle=C.blue;x.fillText(a.category==='Serviço / Comércio'?'CONTATO E MAIS INFORMAÇÕES':a.category==='Procuro Emprego'?'CONTATO DESTA PESSOA':'COMO SE CANDIDATAR',L+36,boxTop+56);
-  x.font=F(800,36);x.fillStyle=C.navy;x.fillText('empregamambore.com.br/?a='+sid(a.id),L+36,boxTop+108);
-  x.font=F(600,24);x.fillStyle=C.gray;x.fillText('Link na bio · procure pelo título no site',L+36,boxTop+146);
-  if(logo){logoRow(x,[logo],1172,120,W-160,'Apoio',false)}else{x.font=F(800,32);x.fillStyle=C.navy;x.textAlign='center';x.fillText('@empregamambore',W/2,1248);x.textAlign='left'}
+function adSlide(a,n,total,logos){
+  const c=canvas(),x=c.getContext('2d');background(x);
+  logo(x,80,66,104,false);
+  pill(x,(a.category==='Vaga de Emprego'?'VAGA ':'')+n+' DE '+total,W-80,88,56,'right');
+  const kicker=(a.category==='Vaga de Emprego'?shortName(a.name):a.category==='Procuro Emprego'?'PROCURO EMPREGO · '+shortName(a.name):shortName(a.name)).toUpperCase();
+  let y=300;fit(x,kicker,800,34,W-160,22);x.fillStyle=Y;x.fillText(kicker,80,y);
+  y+=24;x.font=FT(900,76);let lines=wrap(x,cleanTitle(a.title).toUpperCase(),W-160,3);if(lines.length===3){x.font=FT(900,64);lines=wrap(x,cleanTitle(a.title).toUpperCase(),W-160,3)}
+  const lh=lines.length===3?72:84;x.fillStyle='white';for(const l of lines){y+=lh;x.fillText(l,80,y)}
+  y+=44;const boxes=boxesFor(a),limit=1130,gap=20,pad=30,isz=60,tx=80+pad+isz+24,tw=W-160-(tx-80)-pad;
+  // Distribui as linhas para os blocos caberem antes do botão.
+  x.font=FT(500,30);const cap=boxes.length===1?9:4;
+  const want=boxes.map(b=>Math.min(cap,wrap(x,b.text,tw,99).length));const hOf=()=>want.reduce((s,n)=>s+pad*2+32+n*40,0)+gap*(want.length-1);
+  // Tira uma linha de cada vez do bloco mais longo até caber.
+  while(y+hOf()>limit&&Math.max(...want)>1){want[want.indexOf(Math.max(...want))]--}
+  const laid=boxes.map((b,i)=>({...b,lines:wrap(x,b.text,tw,want[i])}));
+  for(const b of laid){const h=pad*2+32+b.lines.length*40;rr(x,80,y,W-160,h,22);x.fillStyle='white';x.fill();
+    icon(x,b.icon,80+pad,y+pad,isz);x.font=FT(800,24);x.fillStyle=BLUE_TXT;x.fillText(b.label,tx,y+pad+22);
+    x.font=FT(500,30);x.fillStyle=INK;b.lines.forEach((l,i)=>x.fillText(l,tx,y+pad+32+30+i*40));y+=h+gap}
+  greenButton(x,'Link na bio do @empregamambore',1160);
+  footer(x,logos);
   return c}
 
 function endSlide(info){
-  const c=canvas(),x=c.getContext('2d');
-  x.fillStyle=C.navy;x.fillRect(0,0,W,H);
-  brand(x,80,90,84,true);
-  x.font=F(800,84);x.fillStyle='white';let y=380;for(const l of ['Quer divulgar','sua vaga ou serviço?']){x.fillText(l,80,y);y+=100}
-  x.font=F(600,38);x.fillStyle='#d6e3fb';x.fillText('É grátis. Anuncie em empregamambore.com.br',80,y+30);
-  rr(x,80,y+100,W-160,190,30);x.fillStyle='#ffffff14';x.fill();
-  x.font=F(800,40);x.fillStyle='white';x.fillText('Procurando emprego?',124,y+180);
-  x.font=F(600,32);x.fillStyle=C.light;x.fillText('Gere seu currículo grátis: empregamambore.com.br/curriculo',124,y+236);
-  x.font=F(800,34);x.fillStyle='white';x.fillText('Siga @empregamambore e compartilhe!',80,y+390);
-  x.fillStyle='#ffffff14';x.fillRect(0,1080,W,270);
-  logoRow(x,info.logos.slice(0,4),1150,130,W-160,info.logos.length?'Apoio':'',true);
+  const c=canvas(),x=c.getContext('2d');background(x);
+  logo(x,W/2,64,112,true);
+  x.textAlign='center';x.fillStyle='white';x.font=FT(900,82);x.fillText('QUER DIVULGAR',W/2,390);x.fillStyle=Y;x.fillText('SUA VAGA?',W/2,486);
+  x.font=FT(600,34);x.fillStyle='#dbe7ff';for(const [i,l] of wrap(x,'É grátis! Anuncie vagas, serviços e o seu perfil em empregamambore.com.br',W-200,2).entries())x.fillText(l,W/2,570+i*46);
+  const by=690,bh=250;rr(x,80,by,W-160,bh,26);x.fillStyle='white';x.fill();
+  x.fillStyle=BLUE_TXT;x.font=FT(800,26);x.fillText('PROCURANDO EMPREGO?',W/2,by+66);
+  x.fillStyle=INK;x.font=FT(800,40);x.fillText('Gere seu currículo grátis',W/2,by+128);
+  fit(x,'empregamambore.com.br/curriculo',700,34,W-240,22);x.fillStyle=BLUE_TXT;x.fillText('empregamambore.com.br/curriculo',W/2,by+190);
+  x.font=FT(700,32);x.fillStyle='white';x.fillText('Siga e compartilhe com quem precisa!',W/2,1050);x.textAlign='left';
+  greenButton(x,'Link na bio do @empregamambore',1160);
+  footer(x,info.logos.slice(0,3));
   return c}
 
 // ---------- legenda ----------
@@ -136,7 +192,7 @@ function caption(ads,info){
   const by=k=>ads.filter(a=>a.category===k);
   const parts=[`💼 ${info.title1} ${info.title2.toLowerCase()} em Mamborê e região (${info.range})`];
   const sec=[['Vaga de Emprego','✅ VAGAS'],['Procuro Emprego','🙋 PROCURANDO EMPREGO'],['Serviço / Comércio','🏪 SERVIÇOS E COMÉRCIOS']];
-  for(const [k,h] of sec){const l=by(k);if(!l.length)continue;parts.push(h+'\n'+l.map(a=>'• '+a.title+(a.category==='Procuro Emprego'?'':' — '+a.name)).join('\n'))}
+  for(const [k,h] of sec){const l=by(k);if(!l.length)continue;parts.push(h+'\n'+l.map(a=>'• '+cleanTitle(a.title)+(a.category==='Procuro Emprego'?'':' — '+shortName(a.name))).join('\n'))}
   parts.push('👉 Para ver os detalhes e entrar em contato, acesse empregamambore.com.br (link na bio), procure o anúncio e toque no botão de contato.');
   parts.push('📄 Precisa de currículo? Gere o seu grátis em empregamambore.com.br/curriculo');
   if(info.logos.length)parts.push('🤝 Apoio: '+info.logos.map(l=>l.instagram||l.nome).join(', '));
@@ -167,7 +223,7 @@ async function generate(){
   const ads=data.ads.map(a=>({...a,category:LEGACY[a.category]||a.category})).filter(a=>cats.includes(a.category)&&(!days||new Date(a.date).getTime()>=since));
   if(!ads.length){$('out').replaceChildren();return msg('Nenhum anúncio ativo nesse período e categoria.',true)}
   $('gerar').disabled=true;msg('Gerando imagens...');
-  await document.fonts.load(F(800,60));await document.fonts.load(F(500,30));
+  for(const f of [FT(900,60),FT(800,30),FT(700,30),FT(600,30),FT(500,30)])await document.fonts.load(f);
   const onlyJobs=cats.length===1&&cats[0]==='Vaga de Emprego';
   const first=days?new Date(since):new Date(Math.min(...ads.map(a=>new Date(a.date).getTime())));
   const groups=[];for(let i=0;i<ads.length;i+=PER)groups.push(ads.slice(i,i+PER));
@@ -175,10 +231,11 @@ async function generate(){
   for(let g=0;g<groups.length;g++){
     const list=groups[g];
     const n=list.length,word=onlyJobs?(n===1?'vaga aberta':'vagas abertas'):(n===1?'oportunidade':'oportunidades');
-    const info={range:fmt(first)+' a '+fmt(new Date()),title1:onlyJobs?'Vagas':'Oportunidades',title2:'da semana',count:n+' '+word,logos};
-    if(days&&days!==7)info.title2=days===14?'da quinzena':'do mês';if(!days)info.title2='em aberto';
-    const slides=[{name:'01-capa.png',c:cover(info)}];
-    list.forEach((a,i)=>slides.push({name:String(i+2).padStart(2,'0')+'-'+a.title.normalize('NFD').replace(/[^\w]+/g,'-').replace(/^-|-$/g,'').toLowerCase().slice(0,40)+'.png',c:adSlide(a,i+1,n,logos.length?logos[(i+g*PER)%logos.length]:null)}));
+    const info={range:fmt(first)+' a '+fmt(new Date()),title1:onlyJobs?'Vagas da':'Oportunidades',title2:onlyJobs?'semana':'da semana',count:n+' '+word,logos,onlyJobs,
+      pill:'MAMBORÊ/PR · '+(days===7?'SEMANA DE '+fmt(new Date()):days?'ÚLTIMOS '+days+' DIAS':'ATUALIZADO EM '+fmt(new Date()))};
+    if(days&&days!==7)info.title2=onlyJobs?(days===14?'quinzena':'mês'):(days===14?'da quinzena':'do mês');if(!days){info.title1=onlyJobs?'Vagas':'Oportunidades';info.title2='em aberto'}
+    const slides=[{name:'01-capa.png',c:cover(info,list)}];
+    list.forEach((a,i)=>slides.push({name:String(i+2).padStart(2,'0')+'-'+a.title.normalize('NFD').replace(/[^\w]+/g,'-').replace(/^-|-$/g,'').toLowerCase().slice(0,40)+'.png',c:adSlide(a,i+1,n,logos.length?[logos[(i+g*PER)%logos.length]]:[])}));
     slides.push({name:String(n+2).padStart(2,'0')+'-final.png',c:endSlide(info)});
     const text=caption(list,info);
     const box=document.createElement('section');box.className='group';
