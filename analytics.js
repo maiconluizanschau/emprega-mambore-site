@@ -1,8 +1,10 @@
-// Google Analytics (GA4) do Emprega Mamborê, com aviso de cookies.
-// Para ligar: cole o ID da propriedade do Analytics (começa com "G-") em GA_ID.
-// Com GA_ID vazio, nada é carregado e o aviso não aparece.
+// Medição de visitas do Emprega Mamborê, com aviso de cookies:
+// - Google Analytics (GA4): carrega sempre, mas só grava cookies depois do "Aceitar" (modo de consentimento).
+// - Microsoft Clarity (mapas de calor e gravação das sessões): só carrega depois do "Aceitar".
+// Para trocar de conta, mude GA_ID (começa com "G-") ou CLARITY_ID. Com GA_ID vazio, nada é carregado.
 (function () {
   var GA_ID = 'G-NM2VPSMPGH';
+  var CLARITY_ID = 'zu3c5k5n1v';
   var KEY = 'em-cookies'; // "sim" ou "nao", guardado no navegador da pessoa
 
   if (!/^G-[A-Z0-9]+$/.test(GA_ID)) return;
@@ -27,9 +29,22 @@
   s.src = 'https://www.googletagmanager.com/gtag/js?id=' + GA_ID;
   document.head.appendChild(s);
 
+  function clarity() {
+    if (!/^[a-z0-9]+$/.test(CLARITY_ID) || window.clarity) return;
+    (function (c, l, a, r, i, t, y) {
+      c[a] = c[a] || function () { (c[a].q = c[a].q || []).push(arguments); };
+      t = l.createElement(r); t.async = 1; t.src = 'https://www.clarity.ms/tag/' + i;
+      y = l.getElementsByTagName(r)[0]; y.parentNode.insertBefore(t, y);
+    })(window, document, 'clarity', 'script', CLARITY_ID);
+    window.clarity('consentv2', { ad_Storage: 'denied', analytics_Storage: 'granted' });
+  }
+  if (choice === 'sim') clarity();
+
   function save(value) {
     try { localStorage.setItem(KEY, value); } catch (e) {}
     gtag('consent', 'update', { analytics_storage: value === 'sim' ? 'granted' : 'denied' });
+    if (value === 'sim') clarity();
+    else if (window.clarity) window.clarity('consentv2', { ad_Storage: 'denied', analytics_Storage: 'denied' });
   }
 
   function banner() {
