@@ -2,7 +2,7 @@
 // Para ligar: cole o ID da propriedade do Analytics (começa com "G-") em GA_ID.
 // Com GA_ID vazio, nada é carregado e o aviso não aparece.
 (function () {
-  var GA_ID = '';
+  var GA_ID = 'G-NM2VPSMPGH';
   var KEY = 'em-cookies'; // "sim" ou "nao", guardado no navegador da pessoa
 
   if (!/^G-[A-Z0-9]+$/.test(GA_ID)) return;
