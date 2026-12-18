@@ -91,13 +91,20 @@ function greenButton(x,text,y){
   const s=fit(x,text+'  →',800,36,W-240,24);x.fillStyle='white';x.textAlign='center';x.textBaseline='middle';x.fillText(text+'  →',W/2,y+48);x.textAlign='left';x.textBaseline='alphabetic'}
 // Rodapé: @empregamambore à esquerda; apoiadores à direita (logo numa caixinha branca).
 function footer(x,list){
-  const y=1268;x.font=FT(800,30);x.fillStyle='white';x.textBaseline='middle';x.fillText('@empregamambore',80,y+30);
-  if(list.length){const boxH=60,gap=12;let right=W-80;
-    const sizes=list.map(l=>Math.min(170,Math.max(70,l.img.width/l.img.height*(boxH-14)+24)));
-    const total=sizes.reduce((a,b)=>a+b,0)+gap*(list.length-1);let cx=right-total;
-    x.font=FT(600,24);x.fillStyle='#c8dbff';x.textAlign='right';x.fillText('Apoio',cx-16,y+30);x.textAlign='left';
-    list.forEach((l,i)=>{const bw=sizes[i];rr(x,cx,y,bw,boxH,12);x.fillStyle='white';x.fill();
-      const k=Math.min((bw-20)/l.img.width,(boxH-14)/l.img.height);x.drawImage(l.img,cx+(bw-l.img.width*k)/2,y+(boxH-l.img.height*k)/2,l.img.width*k,l.img.height*k);cx+=bw+gap})}
+  // Rodapé: @empregamambore à esquerda; logos dos apoiadores à direita, em caixas brancas grandes
+  // (diminuem juntas se não couberem no espaço livre).
+  const y=1244,H0=96,gap=14,right=W-80;
+  x.font=FT(800,30);x.fillStyle='white';x.textBaseline='middle';x.fillText('@empregamambore',80,y+H0/2);
+  const leftEnd=80+x.measureText('@empregamambore').width+30;
+  if(list.length){x.font=FT(600,24);const labelW=x.measureText('Apoio').width+16;
+    let boxH=H0;const widths=h=>list.map(l=>Math.min(h*2.8,Math.max(h,l.img.width/l.img.height*(h-14)+20)));
+    let sizes=widths(boxH),total=sizes.reduce((a,b)=>a+b,0)+gap*(list.length-1);
+    while(total>right-leftEnd-labelW&&boxH>48){boxH-=4;sizes=widths(boxH);total=sizes.reduce((a,b)=>a+b,0)+gap*(list.length-1)}
+    let cx=right-total;const top=y+(H0-boxH)/2;
+    x.fillStyle='#c8dbff';x.textAlign='right';x.fillText('Apoio',cx-16,y+H0/2);x.textAlign='left';
+    list.forEach((l,i)=>{const bw=sizes[i];rr(x,cx,top,bw,boxH,14);x.fillStyle='white';x.fill();
+      const k=Math.min((bw-14)/l.img.width,(boxH-14)/l.img.height);x.save();rr(x,cx+7,top+7,bw-14,boxH-14,9);x.clip();
+      x.drawImage(l.img,cx+(bw-l.img.width*k)/2,top+(boxH-l.img.height*k)/2,l.img.width*k,l.img.height*k);x.restore();cx+=bw+gap})}
   x.textBaseline='alphabetic'}
 function shortName(name){return String(name||'').split(/\s+[—–-]\s+|\s+\(|\s+\/\s+/)[0].trim()}
 function cleanTitle(t){return String(t||'').replace(/^vaga de emprego\s*[-–—:]\s*/i,'').trim()}
@@ -138,7 +145,7 @@ function cover(info,list){
   const t1=info.title1.toUpperCase(),t2=info.title2.toUpperCase();
   x.textAlign='center';let s=fit(x,t1,900,124,W-140,70);x.fillStyle='white';x.fillText(t1,W/2,418);
   s=fit(x,t2,900,124,W-140,70);x.fillStyle=Y;x.fillText(t2,W/2,536);x.textAlign='left';
-  const top=592,bottom=1150,maxRows=Math.min(list.length,8),pitch=Math.min(84,(bottom-top)/(maxRows+(list.length>maxRows?1:0)));const rowH=pitch-14;
+  const top=592,bottom=1122,maxRows=Math.min(list.length,8),pitch=Math.min(84,(bottom-top)/(maxRows+(list.length>maxRows?1:0)));const rowH=pitch-14;
   list.slice(0,maxRows).forEach((a,i)=>{const y=top+i*pitch;rr(x,80,y,W-160,rowH,14);x.fillStyle='white';x.fill();
     const r=rowH*.32;x.beginPath();x.arc(80+rowH/2+4,y+rowH/2,r,0,7);x.fillStyle='#1546b8';x.fill();
     x.fillStyle='white';x.font=FT(800,r*1.1);x.textAlign='center';x.textBaseline='middle';x.fillText(String(i+1),80+rowH/2+4,y+rowH/2+1);x.textAlign='left';
@@ -147,7 +154,7 @@ function cover(info,list){
     let cs=comp;while(x.measureText(cs).width>260)cs=cs.slice(0,-2);if(cs!==comp)cs=cs.trim()+'…';x.fillText(cs,W-104,y+rowH/2+1);x.textAlign='left';
     const tw=W-160-rowH-40-cw-30;x.font=FT(800,Math.min(30,rowH*.48));x.fillStyle=INK;let tt=cleanTitle(a.title);while(x.measureText(tt).width>tw&&tt.length>4)tt=tt.slice(0,-2);if(tt!==cleanTitle(a.title))tt=tt.trim()+'…';x.fillText(tt,80+rowH+18,y+rowH/2+2);x.textBaseline='alphabetic'});
   if(list.length>maxRows){x.font=FT(700,28);x.fillStyle='white';x.textAlign='center';x.fillText('+ '+(list.length-maxRows)+' oportunidade(s) nos próximos cards',W/2,top+maxRows*pitch+30);x.textAlign='left'}
-  greenButton(x,'Arraste para ver cada '+(info.onlyJobs?'vaga':'anúncio'),1160);
+  greenButton(x,'Arraste para ver cada '+(info.onlyJobs?'vaga':'anúncio'),1132);
   footer(x,info.logos.slice(0,3));
   return c}
 
@@ -159,7 +166,7 @@ function adSlide(a,n,total,logos){
   let y=300;fit(x,kicker,800,34,W-160,22);x.fillStyle=Y;x.fillText(kicker,80,y);
   y+=24;x.font=FT(900,76);let lines=wrap(x,cleanTitle(a.title).toUpperCase(),W-160,3);if(lines.length===3){x.font=FT(900,64);lines=wrap(x,cleanTitle(a.title).toUpperCase(),W-160,3)}
   const lh=lines.length===3?72:84;x.fillStyle='white';for(const l of lines){y+=lh;x.fillText(l,80,y)}
-  y+=44;const boxes=boxesFor(a),limit=1130,gap=20,pad=30,isz=60,tx=80+pad+isz+24,tw=W-160-(tx-80)-pad;
+  y+=44;const boxes=boxesFor(a),limit=1106,gap=20,pad=30,isz=60,tx=80+pad+isz+24,tw=W-160-(tx-80)-pad;
   // Distribui as linhas para os blocos caberem antes do botão.
   x.font=FT(500,30);const cap=boxes.length===1?9:4;
   const want=boxes.map(b=>Math.min(cap,wrap(x,b.text,tw,99).length));const hOf=()=>want.reduce((s,n)=>s+pad*2+32+n*40,0)+gap*(want.length-1);
@@ -169,7 +176,7 @@ function adSlide(a,n,total,logos){
   for(const b of laid){const h=pad*2+32+b.lines.length*40;rr(x,80,y,W-160,h,22);x.fillStyle='white';x.fill();
     icon(x,b.icon,80+pad,y+pad,isz);x.font=FT(800,24);x.fillStyle=BLUE_TXT;x.fillText(b.label,tx,y+pad+22);
     x.font=FT(500,30);x.fillStyle=INK;b.lines.forEach((l,i)=>x.fillText(l,tx,y+pad+32+30+i*40));y+=h+gap}
-  greenButton(x,'Link na bio do @empregamambore',1160);
+  greenButton(x,'Link na bio do @empregamambore',1132);
   footer(x,logos);
   return c}
 
@@ -182,8 +189,8 @@ function endSlide(info){
   x.fillStyle=BLUE_TXT;x.font=FT(800,26);x.fillText('PROCURANDO EMPREGO?',W/2,by+66);
   x.fillStyle=INK;x.font=FT(800,40);x.fillText('Gere seu currículo grátis',W/2,by+128);
   fit(x,'empregamambore.com.br/curriculo',700,34,W-240,22);x.fillStyle=BLUE_TXT;x.fillText('empregamambore.com.br/curriculo',W/2,by+190);
-  x.font=FT(700,32);x.fillStyle='white';x.fillText('Siga e compartilhe com quem precisa!',W/2,1050);x.textAlign='left';
-  greenButton(x,'Link na bio do @empregamambore',1160);
+  x.font=FT(700,32);x.fillStyle='white';x.fillText('Siga e compartilhe com quem precisa!',W/2,1040);x.textAlign='left';
+  greenButton(x,'Link na bio do @empregamambore',1132);
   footer(x,info.logos.slice(0,3));
   return c}
 
